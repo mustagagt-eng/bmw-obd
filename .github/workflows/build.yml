@@ -1,0 +1,29 @@
+name: apk
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: unzip bmw_obd.zip
+      - working-directory: bmw_obd
+        run: |
+          flutter create . --platforms=android --project-name bmw_obd
+          M=android/app/src/main/AndroidManifest.xml
+          for p in INTERNET BLUETOOTH_SCAN BLUETOOTH_CONNECT BLUETOOTH BLUETOOTH_ADMIN ACCESS_FINE_LOCATION; do
+            sed -i "/<manifest/a <uses-permission android:name=\"android.permission.$p\"/>" $M
+          done
+          sed -i 's/BLUETOOTH_SCAN"/BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/' $M
+          flutter pub get
+          flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bmw-obd-apk
+          path: bmw_obd/build/app/outputs/flutter-apk/app-release.apk
